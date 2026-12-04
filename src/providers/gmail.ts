@@ -7,6 +7,7 @@ import {
   type AttachmentData,
   type AttachmentInfo,
   type DraftInput,
+  type DraftRecipients,
   type DraftResult,
   type FolderInfo,
   type MailProvider,
@@ -312,10 +313,11 @@ export class GmailProvider implements MailProvider {
     return `${input.body}\n\n${lines.join('\n')}\n\n${tidy(text)}`
   }
 
-  async draftRecipients(draftId: string): Promise<string[]> {
+  async draftRecipients(draftId: string): Promise<DraftRecipients> {
     const draft = await this.http.json<{ message?: GmailMessage }>(`${BASE}/drafts/${enc(draftId)}?format=metadata`)
     const payload = draft.message?.payload
-    return ['To', 'Cc', 'Bcc'].flatMap((h) => parseAddressList(header(payload, h)).map((a) => a.email))
+    const emails = (h: string) => parseAddressList(header(payload, h)).map((a) => a.email)
+    return { to: emails('To'), cc: emails('Cc'), bcc: emails('Bcc') }
   }
 
   async sendDraft(draftId: string): Promise<void> {

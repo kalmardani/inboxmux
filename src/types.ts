@@ -101,6 +101,18 @@ export interface MessageChanges {
 /** Total size cap for files attached to one outgoing message (Gmail and Exchange both accept this). */
 export const MAX_OUTGOING_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
+/** The recipients a saved draft really has, by header. Bcc must never be shown as To. */
+export interface DraftRecipients {
+  to: string[]
+  cc: string[]
+  bcc: string[]
+}
+
+/** Every recipient of a draft in one list, for checks that do not care about the header. */
+export function allRecipients(r: DraftRecipients): string[] {
+  return [...r.to, ...r.cc, ...r.bcc]
+}
+
 export interface DraftInput {
   to: string[]
   cc: string[]
@@ -142,7 +154,7 @@ export interface MailProvider {
   createFolder(name: string): Promise<FolderInfo>
   updateMessage(id: string, changes: MessageChanges): Promise<void>
   createDraft(input: DraftInput): Promise<DraftResult>
-  draftRecipients(draftId: string): Promise<string[]>
+  draftRecipients(draftId: string): Promise<DraftRecipients>
   sendDraft(draftId: string): Promise<void>
   trash(id: string): Promise<void>
   getAttachment(messageId: string, attachmentId: string): Promise<AttachmentData>

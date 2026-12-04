@@ -6,9 +6,9 @@ import { loadConfig } from '../src/config.js'
 import { tempDir } from './helpers.js'
 
 describe('loadConfig', () => {
-  it('turns sending and trash on by default and attaches from the home folder', () => {
+  it('turns sending, trash and the panel Send button on by default and attaches from the home folder', () => {
     const config = loadConfig({ INBOXMUX_HOME: tempDir() })
-    expect(config.capabilities).toEqual({ send: true, trash: true })
+    expect(config.capabilities).toEqual({ send: true, trash: true, panelSend: true })
     expect(config.attachmentSources).toEqual([homedir()])
     expect(config.sendAllowlist).toEqual([])
   })
@@ -20,12 +20,13 @@ describe('loadConfig', () => {
       JSON.stringify({ capabilities: { send: false }, attachmentSources: ['~/Documents', '/Volumes/Data'], sendAllowlist: ['@Corp.com'] }),
     )
     const fromFile = loadConfig({ INBOXMUX_HOME: dir })
-    expect(fromFile.capabilities).toEqual({ send: false, trash: true })
+    expect(fromFile.capabilities).toEqual({ send: false, trash: true, panelSend: true })
     expect(fromFile.attachmentSources).toEqual([join(homedir(), 'Documents'), '/Volumes/Data'])
     expect(fromFile.sendAllowlist).toEqual(['@corp.com'])
     expect(loadConfig({ INBOXMUX_HOME: dir, INBOXMUX_ALLOW_SEND: 'true' }).capabilities.send).toBe(true)
     expect(loadConfig({ INBOXMUX_HOME: dir, INBOXMUX_ALLOW_TRASH: '0' }).capabilities.trash).toBe(false)
     expect(loadConfig({ INBOXMUX_HOME: dir, INBOXMUX_ALLOW_TRASH: 'off' }).capabilities.trash).toBe(false)
+    expect(loadConfig({ INBOXMUX_HOME: dir, INBOXMUX_ALLOW_PANEL_SEND: 'no' }).capabilities.panelSend).toBe(false)
   })
 
   it('rejects unknown keys', () => {

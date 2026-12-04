@@ -6,6 +6,7 @@ import {
   type AttachmentData,
   type AttachmentInfo,
   type DraftInput,
+  type DraftRecipients,
   type DraftResult,
   type FolderInfo,
   type FolderName,
@@ -372,12 +373,13 @@ export class GraphProvider implements MailProvider {
     }
   }
 
-  async draftRecipients(draftId: string): Promise<string[]> {
+  async draftRecipients(draftId: string): Promise<DraftRecipients> {
     const draft = await this.http.json<GraphMessage>(
       `${GRAPH_ROOT}/messages/${enc(draftId)}?$select=isDraft,toRecipients,ccRecipients,bccRecipients`,
     )
     if (!draft.isDraft) throw new UserFacingError('not_a_draft', `${draftId} is not a draft.`)
-    return [...addresses(draft.toRecipients), ...addresses(draft.ccRecipients), ...addresses(draft.bccRecipients)].map((a) => a.email)
+    const emails = (list?: GraphRecipient[]) => addresses(list).map((a) => a.email)
+    return { to: emails(draft.toRecipients), cc: emails(draft.ccRecipients), bcc: emails(draft.bccRecipients) }
   }
 
   async sendDraft(draftId: string): Promise<void> {

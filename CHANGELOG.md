@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Interactive panels through MCP Apps (SEP-1865, extension `io.modelcontextprotocol/ui`). `search_messages` renders a message list that opens a message in place and marks read, archives, trashes, opens in webmail or asks for a reply. `create_draft` renders the saved draft as a card
+- The draft card has its own Send button. It calls `send_draft_from_app`, registered with `visibility: ["app"]`, so the model cannot see or call it and a person has to click. This send path works where the client's approval prompt is skipped, such as bypass permissions mode or a scheduled run
+- `capabilities.panelSend` and `INBOXMUX_ALLOW_PANEL_SEND` switch that button off and leave the panel read-only. On by default
+- The panels are negotiated. A host that does not advertise MCP Apps gets the same text answers as before, and never sees the panel-only tool
+- The draft card shows the recipients read back from the saved draft, so a reply or a forward shows who it is really going to. `draftRecipients` returns `{ to, cc, bcc }`, and the card keeps Bcc under its own header, never under To
+- Panels are plain HTML with one inline script, no framework, no network access, and they take colours and fonts from the host theme
+- `node tools/preview-views.mjs` renders both panels into `out/panels/` with a stub host, as HTML and as PNG
+
 ## 0.2.0
 
 - Sending and trash are on by default, every call goes through the client's approval prompt. `capabilities.send` or `capabilities.trash` set to `false` removes the tools

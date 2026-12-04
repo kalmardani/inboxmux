@@ -26,7 +26,7 @@ const ConfigFileSchema = z
       })
       .strict()
       .optional(),
-    capabilities: z.object({ send: z.boolean().optional(), trash: z.boolean().optional() }).strict().optional(),
+    capabilities: z.object({ send: z.boolean().optional(), trash: z.boolean().optional(), panelSend: z.boolean().optional() }).strict().optional(),
     sendAllowlist: z.array(z.string().min(3)).optional(),
     attachmentsDir: z.string().min(1).optional(),
     attachmentSources: z.array(z.string().min(1)).max(20).optional(),
@@ -40,8 +40,12 @@ export interface Config {
   uiPort: number
   google: { clientId?: string; clientSecret?: string }
   microsoft: { clientId?: string; clientSecret?: string; tenant: string }
-  /** Both on by default. The MCP client asks the user before each send or trash call. */
-  capabilities: { send: boolean; trash: boolean }
+  /**
+   * All three on by default. For `send` and `trash` the MCP client asks the user before each call.
+   * `panelSend` lets the user send a draft by clicking Send in the MCP Apps draft panel, which
+   * works even where the client's approval dialog is skipped, and the model cannot reach that tool.
+   */
+  capabilities: { send: boolean; trash: boolean; panelSend: boolean }
   /** Exact addresses or `@domain` entries. Empty means no restriction. */
   sendAllowlist: string[]
   attachmentsDir: string
@@ -108,6 +112,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     capabilities: {
       send: flag(env.INBOXMUX_ALLOW_SEND) ?? file.capabilities?.send ?? true,
       trash: flag(env.INBOXMUX_ALLOW_TRASH) ?? file.capabilities?.trash ?? true,
+      panelSend: flag(env.INBOXMUX_ALLOW_PANEL_SEND) ?? file.capabilities?.panelSend ?? true,
     },
     sendAllowlist: (file.sendAllowlist ?? []).map((entry) => entry.toLowerCase()),
     attachmentsDir: env.INBOXMUX_ATTACHMENTS_DIR || file.attachmentsDir || join(homedir(), 'Downloads', 'inboxmux'),

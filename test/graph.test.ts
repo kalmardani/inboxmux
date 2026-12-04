@@ -104,6 +104,15 @@ describe('GraphProvider', () => {
     expect(http.calls[2]?.url).toBe(`${GRAPH_ROOT}/messages/A1/move`)
   })
 
+  it('keeps To, Cc and Bcc of a draft apart', async () => {
+    const http = fakeClient(() => ({
+      isDraft: true,
+      toRecipients: [{ emailAddress: { address: 'client@example.com' } }],
+      bccRecipients: [{ emailAddress: { address: 'me@example.com' } }],
+    }))
+    expect(await new GraphProvider(ms, http).draftRecipients('A1')).toEqual({ to: ['client@example.com'], cc: [], bcc: ['me@example.com'] })
+  })
+
   it('only sends real drafts', async () => {
     const http = fakeClient(() => ({ isDraft: false }))
     await expect(new GraphProvider(ms, http).draftRecipients('A1')).rejects.toThrow(/not a draft/)

@@ -169,6 +169,25 @@ describe('GmailProvider', () => {
   })
 })
 
+describe('GmailProvider draft recipients', () => {
+  it('keeps To, Cc and Bcc apart, so a blind copy is never shown as a recipient', async () => {
+    const http = fakeClient(() => ({
+      message: {
+        payload: {
+          headers: [
+            { name: 'To', value: 'client@example.com' },
+            { name: 'Cc', value: 'Colleague <colleague@example.com>' },
+            { name: 'Bcc', value: 'me@example.com' },
+          ],
+        },
+      },
+    }))
+    const recipients = await new GmailProvider(account(), http).draftRecipients('r1')
+    expect(recipients).toEqual({ to: ['client@example.com'], cc: ['colleague@example.com'], bcc: ['me@example.com'] })
+    expect(http.calls[0]?.url).toContain('/drafts/r1?format=metadata')
+  })
+})
+
 describe('GmailProvider moves', () => {
   it('restores from trash when moving to the inbox and marks spam', async () => {
     const http = fakeClient((call) => (call.url.includes('format=minimal') ? { id: 'm1', labelIds: ['TRASH'] } : {}))

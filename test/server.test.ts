@@ -31,7 +31,7 @@ function fakeProvider(acc: AccountMeta, overrides: Partial<MailProvider> = {}): 
     createFolder: async (name) => ({ id: `id-${name}`, name, kind: 'user' }),
     updateMessage: async () => undefined,
     createDraft: async () => ({ draftId: 'd1' }),
-    draftRecipients: async () => ['friend@ok.com', 'stranger@evil.com'],
+    draftRecipients: async () => ({ to: ['friend@ok.com'], cc: [], bcc: ['stranger@evil.com'] }),
     sendDraft: async () => undefined,
     trash: async () => undefined,
     getAttachment: async () => ({ filename: '../../.ssh/authorized_keys', mimeType: 'text/plain', data: Buffer.from('x') }),
@@ -204,7 +204,7 @@ describe('sending, attachments and moves', () => {
           steps.push('draft')
           return { draftId: 'd7', threadId: 't7' }
         },
-        draftRecipients: async () => (steps.push('check'), ['friend@ok.com']),
+        draftRecipients: async () => (steps.push('check'), { to: ['friend@ok.com'], cc: [], bcc: [] }),
         sendDraft: async (id) => void steps.push(`send ${id}`),
       }),
     }

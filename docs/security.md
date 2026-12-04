@@ -1,12 +1,13 @@
 # Security notes
 
-inboxmux handles two sensitive things, long lived OAuth refresh tokens and the content of your mailboxes. This page lists the trust boundaries, the threats considered for version 0.2 and how each one is handled.
+inboxmux handles two sensitive things, long lived OAuth refresh tokens and the content of your mailboxes. This page lists the trust boundaries, the threats considered for version 0.3 and how each one is handled.
 
 ## Trust boundaries
 
 | Boundary | Inside | Outside |
 |----------|--------|---------|
 | MCP stdio | inboxmux process | MCP client and the language model driving it |
+| MCP Apps panel | inboxmux and the HTML it serves | The host that renders the panel in a sandboxed frame, and the user clicking in it |
 | Provider APIs | inboxmux | Google and Microsoft endpoints, and every sender whose mail they return |
 | Local web UI | inboxmux process | Any web page open in the same browser |
 | Disk | Encrypted token store, config, audit log | Other users and processes on the machine |
@@ -29,15 +30,19 @@ Message content crosses the provider boundary and then the MCP boundary. It is w
 | OAuth code interception or injection | PKCE (S256) plus a random, single use, ten minute state value |
 | Secrets in logs | Logs go to stderr, never include tokens or message bodies. Unexpected errors return a generic message to the model |
 | Two processes writing the store at once | Every write is a locked read, modify, atomic rename cycle |
+| Message text in a panel becomes markup or script | The views build nodes and set `textContent`, never `innerHTML`. A test asserts that. The host renders them in a sandboxed frame, and they declare no external origins, so the host CSP blocks every outbound request |
+| Model calls the panel's send tool on its own | `send_draft_from_app` is registered with `visibility: ["app"]`. The host keeps it out of the model's tool list and rejects a `tools/call` for it that did not come from the panel of this server. It is only registered at all when the host advertises MCP Apps and `capabilities.panelSend` is on |
+| Injected mail talks the model into drafting to the wrong recipient, and the user clicks Send | The card shows the recipients read back from the saved draft, not the ones the model passed. The button asks a second time. `sendAllowlist` is checked on the saved draft on this path too |
 
 ## Residual risks
 
 - The model sees the content of every message it reads. Anything you would not paste into a chat should not be read through inboxmux.
 - When the same MCP session also has a tool that can fetch URLs or post anywhere, a malicious message can try to make the model leak data through that tool. Keep approvals on for such tools, or run mail work in a session without them.
-- With sending on, the approval prompt of the MCP client is the main barrier between a malicious message and an outgoing mail. Never auto-approve `send_message`, `send_draft` or `trash_message`, and switch sending off where you only read. Modes that skip all prompts (Claude Code bypass permissions, unattended scheduled agents) remove this barrier entirely.
+- With sending on, the approval prompt of the MCP client is the main barrier between a malicious message and an outgoing mail. Never auto-approve `send_message`, `send_draft` or `trash_message`, and switch sending off where you only read. Modes that skip all prompts (Claude Code bypass permissions, unattended scheduled agents) remove this barrier entirely. On such a machine, switch `capabilities.send` off and leave `capabilities.panelSend` on, so the only way out is a click in the draft panel.
 - `gmail.modify` allows sending. When sending is switched off, the restriction lives in inboxmux, not in the Google token.
 - If the keychain is unavailable, the key falls back to a `0600` file next to the token store. That protects against other users, not against software running as you.
-- Version 0.2 has not been through an external security review.
+- The panel runs in a frame the host controls. Its sandbox, its CSP and the enforcement of `visibility: ["app"]` are the host's job. A host that implements MCP Apps loosely weakens the panel send gate, so the gate is an addition to the client's approval prompt, not a replacement for it.
+- Version 0.3 has not been through an external security review.
 
 ## Reporting
 

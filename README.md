@@ -24,6 +24,7 @@ Claude Code / Claude Desktop / Codex / any MCP client
 - Mark read, star or flag, move to inbox, archive, spam or any folder, restore from trash, trash
 - Gmail labels and Outlook categories, create new labels and folders
 - An optional recipient allowlist and an audit log of every write action
+- Interactive panels in hosts that support MCP Apps, a message list you can open and act on, and a draft card with its own Send button
 - A local web page to connect, label, check and remove accounts
 - No cloud service in between. Your mail goes from the provider API straight to your MCP client
 
@@ -122,16 +123,31 @@ Accounts added later in `inboxmux ui` show up in a running server without a rest
 | `send_draft` | Sends a saved draft | sends |
 | `get_attachment` | Saves an attachment to the attachments folder and returns the path | local file |
 | `trash_message` | Moves a message to trash, `update_message` with `moveTo: "inbox"` brings it back | reversible |
+| `send_draft_from_app` | Sends a draft the user approved in the draft panel. Only the panel can call it, never the model | sends |
 
 Every tool takes `account` as an email address or a label. Message and thread ids belong to the account they came from.
 
 `send_message`, `send_draft` and `trash_message` are registered by default. Set `capabilities.send` or `capabilities.trash` to `false` to remove them, a model cannot call a tool it does not see.
 
+`send_draft_from_app` appears only on a host that renders MCP Apps, and it carries `visibility: ["app"]`, so the host keeps it out of the model's tool list and rejects a call that did not come from the panel.
+
+## Interactive panels
+
+Hosts that implement [MCP Apps](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp) (SEP-1865, stable since 2026-01-26) render two of the tools as panels in the conversation instead of a wall of JSON. Claude and VS Code do this today. Every other client keeps the plain text answer, the tools behave the same way either way.
+
+- **`search_messages` opens a message list.** One row per message with the sender, the subject, a snippet and the date, an account chip per mailbox. Clicking a row reads the message in place, and the buttons mark it read, archive it, move it to trash, open it in webmail or ask the assistant for a reply.
+- **`create_draft` opens a draft card.** Recipients, subject, body and attachment names as they were saved, with the recipients read back from the draft, so a reply or a forward shows who it is really going to. The Send button asks a second time before it sends.
+
+The panels are plain HTML with one inline script, no framework and no network access. They take their colours, fonts and radii from the host theme and fall back to their own when the host sends none.
+
+To look at them without a client, `node tools/preview-views.mjs` renders both into `out/panels/` with a stub host, as HTML and as PNG.
+
 ## Safety model
 
 Mail is private data that strangers can write into, which makes it a prime channel for prompt injection. inboxmux limits what an injected instruction could achieve.
 
-- **You approve every send.** Sending and trash tools carry the destructive annotation, so Claude, Codex and other clients ask before each call. The server instructions tell the model to send only what the user asked for and to show recipients, subject and text first. Never set your client to auto-approve `send_message`, `send_draft` or `trash_message`. Modes that skip every prompt, such as Claude Code's bypass permissions mode or unattended scheduled runs, skip this one too, so switch sending off on machines that work that way.
+- **You approve every send.** Sending and trash tools carry the destructive annotation, so Claude, Codex and other clients ask before each call. The server instructions tell the model to send only what the user asked for and to show recipients, subject and text first. Never set your client to auto-approve `send_message`, `send_draft` or `trash_message`. Modes that skip every prompt, such as Claude Code's bypass permissions mode or unattended scheduled runs, skip this one too, so switch sending off on machines that work that way and let the draft panel's Send button handle the sending instead.
+- **The panel Send button is a separate gate.** On a host with MCP Apps, `create_draft` shows the saved draft with a Send button that asks a second time. It calls `send_draft_from_app`, a tool the model cannot see or call, so a person has to click it. This is the one send path that survives a client running without approval prompts. `capabilities.panelSend` set to `false` turns it off and leaves the panel read-only.
 - **Switch off what you do not need.** `capabilities.send` and `capabilities.trash` remove those tools entirely.
 - **Recipient allowlist.** `sendAllowlist` can restrict recipients to exact addresses or `@domain` entries. The server checks the saved draft, not the model's claim, and keeps a blocked message as a draft.
 - **Local files stay put unless you name them.** Attachments are only read from the folders in `attachmentSources` (your home folder by default). Links are resolved first, hidden files and folders (`.ssh`, `.aws`, `.env`, `.config`) and the inboxmux config folder are always refused.
@@ -151,7 +167,7 @@ Settings live in `~/.config/inboxmux/config.json` (or `$INBOXMUX_HOME`, or `$XDG
 {
   "google": { "clientId": "....apps.googleusercontent.com", "clientSecret": "..." },
   "microsoft": { "clientId": "GUID", "tenant": "common" },
-  "capabilities": { "send": true, "trash": true },
+  "capabilities": { "send": true, "trash": true, "panelSend": true },
   "sendAllowlist": ["@mycompany.com", "friend@example.com"],
   "attachmentsDir": "/Users/me/Downloads/inboxmux",
   "attachmentSources": ["~/Documents", "~/Desktop", "/Volumes/Projects"],
@@ -166,14 +182,14 @@ Environment variables override the file.
 | `INBOXMUX_HOME` | Config folder |
 | `INBOXMUX_GOOGLE_CLIENT_ID`, `INBOXMUX_GOOGLE_CLIENT_SECRET` | Google OAuth client |
 | `INBOXMUX_MICROSOFT_CLIENT_ID`, `INBOXMUX_MICROSOFT_CLIENT_SECRET`, `INBOXMUX_MICROSOFT_TENANT` | Microsoft app |
-| `INBOXMUX_ALLOW_SEND`, `INBOXMUX_ALLOW_TRASH` | `0` or `false` to switch off, `1` or `true` to switch on |
+| `INBOXMUX_ALLOW_SEND`, `INBOXMUX_ALLOW_TRASH`, `INBOXMUX_ALLOW_PANEL_SEND` | `0` or `false` to switch off, `1` or `true` to switch on |
 | `INBOXMUX_ATTACHMENTS_DIR` | Where `get_attachment` saves files |
 | `INBOXMUX_UI_PORT` | Port of the account manager (default 8765) |
 | `INBOXMUX_MASTER_KEY` | Base64 encoded 32 byte key instead of the keychain |
 | `INBOXMUX_NO_KEYCHAIN` | `1` to skip the keychain |
 | `INBOXMUX_LOG` | `debug` for verbose stderr logging |
 
-All keys are optional. Without `capabilities` both are on, without `attachmentSources` files can be attached from your home folder, without `sendAllowlist` any recipient is allowed.
+All keys are optional. Without `capabilities` all three are on, without `attachmentSources` files can be attached from your home folder, without `sendAllowlist` any recipient is allowed.
 
 Changing the Microsoft tenant, or switching sending back on after connecting with it off, requires reconnecting Microsoft accounts so they grant `Mail.Send`.
 
